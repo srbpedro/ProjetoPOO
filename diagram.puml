@@ -1,0 +1,459 @@
+@startuml
+skinparam classAttributeIconSize 0
+!theme plain
+
+interface IfcViewable
+{
+    + toLabelString() : String
+}
+
+abstract class AbcDevice implements IfcViewable
+{
+    - id : UUID
+    - manufacturer : String
+    - model : String
+    - maxWattage : double
+    
+    # AbcDevice()
+    # AbcDevice(AbcDevice other)
+    
+    + {abstract} getType() : String
+    + {abstract} clone() : AbcDevice
+    + hashCode() : int
+    + equals(Object o) : boolean
+    + toString() : String
+
+}
+
+class Light extends AbcDevice
+{
+    - brightness : double
+    + Light()
+    + Light(brightness : double)
+    + Light(Light other)
+}
+
+class Bulb extends Light
+{
+    + Bulb()
+    + Bulb(minTemp : int, maxTemp : int)
+    + Bulb(Bulb other)
+}
+
+class Shutter extends AbcDevice
+{
+    - brightness : double
+    - secondsToOpen : double
+    + Shutter()
+    + Shutter(secondsToOpen : double)
+    + Shutter(Shutter other)
+}
+
+class House
+{
+    - id : String
+    - address : String
+    - locationDevices : Map<String, Set<UUID>>
+    - deviceLocation : Map<UUID, String>
+
+    + {static} validIdFormat(id : String) : boolean
+
+    + House(id : String)
+    + House(id : String, address : String)
+    + House(other : House)
+
+    + getAllDevices() : Set<UUID>
+    + addDevice(deviceId : UUID, location : String)
+    + removeDevice(deviceId : UUID)
+    + hasDevice(deviceId : UUID) : boolean
+    + locationOfDevice(deviceId : UUID) : String
+    + hasLocation(location : String) : boolean
+    + insertLocation(location : String) 
+    + getLocations() : List<String>
+    + removeLocation(location : String) 
+    + getLocationDevices(location : String) : Set<UUID>
+    
+    + equals(o : Object) : boolean
+    + toString() : String
+}
+
+class Policy
+{
+    - adminId : String
+    - guestIds : Set<String>
+
+    + Policy(adminId : String)
+    + Policy(adminId : String, guestIds : Set<String>)
+
+    + isAdministeredBy(accountId : String) : boolean
+    + isAccessedBy(accountId : String) : boolean
+    + enlistGuest(accountId : String) 
+    + delistGuest(accountId : String) 
+    + getAllWithAccess() : Set<String>
+    
+    + toString() : String
+}
+
+class Account
+{
+    ~ {static} PWD_MIN_SIZE : int = 3
+    
+    - id : String
+    - pwd : String
+    
+    + {static} validIdFormat(String) : boolean
+    + {static} validPasswordFormat(String) : boolean
+    
+    + Account(String id, String pwd)
+    + Account(Account a)
+    
+    + clone() : Account
+    + equals(Object o) : boolean
+    + hashCode() : int
+    + toString() : String
+}
+
+class PolicyManager
+{
+    - policies : Map<String, Policy>
+
+    + PolicyManager()
+
+    + contains(resourceId : String) : boolean
+    + get(resourceId : String) : Policy
+    + add(resourceId : String, adminId : String) 
+    + remove(resourceId : String) 
+    + getAllResources(filter : Predicate<Policy>) : List<String>
+
+    + toString() : String
+}
+PolicyManager [resourceId : String] *-- "-policies\n1" Policy
+
+
+class DeviceManager
+{
+    - devices : Map<UUID, AbcDevice>
+
+    + DeviceManager()
+
+    + contains(id : UUID) : boolean
+    + get(id : UUID) : AbcDevice
+    + add(d : AbcDevice) 
+    + update(d : AbcDevice) 
+    + remove(id : UUID) 
+    + getAll(filter : Predicate<AbcDevice>) : List<AbcDevice>
+}
+DeviceManager [deviceId : UUID] *-- "-devices\n1" AbcDevice
+
+class AccountManager
+{
+    - accounts : Map<String, Account>
+    + contains(String accountId) : boolean
+    + remove(String accountId)
+    + get(String accountId) : Account
+    + getAll() : List<Account>
+    + validatePassword(String accountId, String pwd) : boolean
+    + add(String accountId, String pwd)
+}
+AccountManager [accountId : String] *-- "-accounts\n1" Account
+
+class HouseManager
+{
+    - {static} INEXISTENT_HOUSE_FORMAT : String = "House \"%s\" not found."
+    - {static} PREEXISTENT_HOUSE_FORMAT : String = "House \"%s\" already exists."
+
+    
+    + HouseManager()
+    
+    - throwIfMissing(String houseId)
+    - throwIfExists(String houseId)
+    - validateHouseId(String houseId)
+    
+    + add(House h)
+    + remove(String houseId)
+    + get(String houseId) : House
+    + getAll() : List<House>
+    + contains(String houseId) : boolean
+    + toString() : String
+}
+HouseManager [houseId : String] *-- "-houses\n1" House
+
+class MenuItem
+{
+    - {static} TRUTH : BooleanSupplier = "() -> true"
+    - {static} NOP : Runnable = "() -> {return;}"
+
+    - label : String = "Foo"
+    - precondition : BooleanSupplier = TRUTH
+    - handler : Runnable = NOP
+    
+    + MenuItem(label : String, handler : Runnable, precondition : BooleanSupplier)
+    + MenuItem(label : String, handler : Runnable)
+    + MenuItem(label : String)
+    
+    + getLabel() : String
+    + setLabel(label : String)  
+    + isSelectable() : boolean
+    + handle()  
+    + toString() : String
+}
+
+class Menu
+{
+    - {static} ITEM_FORMAT : String = "[%d] %s"
+    
+    - running : boolean
+    - runOnce : boolean
+    - dynamicItemSupplier : Supplier<List<MenuItem>>
+    - headerSupplier : Supplier<String>
+    
+    + {static} cls()
+    
+    + Menu()
+    + Menu(staticItems : List<MenuItem>)
+    + Menu(dynamicItemSupplier : Supplier<List<MenuItem>>)
+    
+    + addItem(item : MenuItem)
+    + start()
+}
+Menu o--> "-staticItems\n*" MenuItem
+Menu o--> "-currentItems\n*" MenuItem
+
+
+class "PickerItem<T>" as PickerItem
+{
+    - {static} TRUTH : BooleanSupplier = "() -> true"
+    - {static} NOP : Supplier<?> = "() -> null"
+    
+    - label : String
+    - precondition : BooleanSupplier = TRUTH
+    - action : Supplier<T>
+    
+    + PickerItem(label : String, action : Supplier<T>, precondition : BooleanSupplier)
+    + PickerItem(label : String, action : Supplier<T>)
+    + PickerItem(label : String)
+    
+    + {static} ofVoid(label : String, action : Runnable, precondition : BooleanSupplier) : PickerItem<Void>
+    + {static} ofVoid(label : String, action : Runnable) : PickerItem<Void>
+    
+    + isSelectable() : boolean
+    + handle() : T
+    + getLabel() : String
+    + setLabel(label : String)  
+    + toString() : String
+}
+
+class "Picker<T>" as Picker
+{
+    - {static} ITEM_FORMAT : String = "[%d] %s"
+    
+    - staticItems : List<PickerItem<T>>
+    - dynamicItemSupplier : Supplier<List<PickerItem<T>>>
+    - currentItems : List<PickerItem<T>>
+    - headerSupplier : Supplier<String>
+    
+    + Picker()
+    + Picker(staticItems : List<PickerItem<T>>)
+    + Picker(dynamicItemSupplier : Supplier<List<PickerItem<T>>>)
+    
+    + {static} cls()  
+    
+    + addItem(item : PickerItem<T>)  
+    + start() : T
+    
+    + getHeaderSupplier() : Supplier<String>
+    + setHeaderSupplier(headerSupplier : Supplier<String>)  
+}
+Picker o--> "-staticItems\n*" PickerItem
+Picker o--> "-currentItems\n*" PickerItem
+
+class AppController
+{
+    - {static} accountLoggedIn : String = null <<Getter>>
+    
+    - accountManager : AccountManager
+    - houseManager : HouseManager
+    - policyManager : PolicyManager
+    - deviceManager : DeviceManager
+    
+    + AppController()
+    
+    + createAccount(accountId : String, pwd : String)  
+    + logIntoAccount(accountId : String, pwd : String) : boolean
+    + logOutOfAccount()  
+    + isLoggedIn() : boolean
+    + listAccounts() : List<String>
+    + listAccessibleHouses() : List<House>
+    + createHouse(houseId : String, address : String)  
+    + removeHouse(houseId : String)  
+    + getHouseLocations(houseId : String) : List<String>
+    + createLocation(houseId : String, location : String)  
+    + houseAdminIsLoggedIn(houseId : String) : boolean
+    + enlistGuest(houseId : String, accountId : String)  
+    + delistGuest(houseId : String, accountId : String)  
+    + houseHasGuests(houseId : String) : boolean
+    + getGuestIds(houseId : String) : List<String>
+    + houseHasLocations(houseId : String) : boolean
+    + installDevice(houseId : String, location : String, device : AbcDevice)  
+    + getDevicesInstalled(houseId : String, location : String) : List<AbcDevice>
+    + getDevice(deviceId : UUID) : AbcDevice
+    + updateDevice(device : AbcDevice)  
+    + deleteLocation(houseId : String, location : String)  
+    + locationHasDevices(houseId : String, location : String) : boolean
+}
+AppController ---> "-accountManager\n1" AccountManager
+AppController ---> "-houseManager\n1" HouseManager
+AppController ---> "-policyManager\n1" PolicyManager
+AppController ---> "-deviceManager\n1" DeviceManager
+AppController .r.> AbcDevice
+AppController .r.> House
+AppController .r.> Account
+AppController .r.> Policy
+
+interface IfcDeviceAdjustStrat
+{
+    ~ adjust(ctrl : AppController, deviceId : UUID) 
+}
+IfcDeviceAdjustStrat ...> AppController
+
+class NullAdjustStrat implements IfcDeviceAdjustStrat
+{
+}
+
+class LightAdjustStrat implements IfcDeviceAdjustStrat
+{
+}
+LightAdjustStrat .r..> Light
+
+class BulbAdjustStrat implements IfcDeviceAdjustStrat
+{
+}
+BulbAdjustStrat .r..> Bulb
+
+class ShutterAdjustStrat implements IfcDeviceAdjustStrat
+{
+}
+ShutterAdjustStrat .r..> Shutter
+
+interface IfcDeviceInstallStrat
+{
+    ~ install(ctrl : AppController, houseId : String, location : String) 
+}
+IfcDeviceInstallStrat .r..> AppController
+
+class NullInstallStrat implements IfcDeviceInstallStrat
+{
+}
+
+class LightInstallStrat implements IfcDeviceInstallStrat
+{
+}
+LightInstallStrat .r..> Light
+
+class BulbInstallStrat implements IfcDeviceInstallStrat
+{
+}
+BulbInstallStrat .r..> Bulb
+
+class ShutterInstallStrat implements IfcDeviceInstallStrat
+{
+}
+ShutterInstallStrat .r..> Shutter
+
+class StartView
+{
+    + StartView(ctrl : AppController)
+
+    + start()
+}
+StartView ..> LoginView
+StartView o-r-> "-ctrl\n1" AppController
+
+class LoginView
+{
+    + LoginView(ctrl : AppController)
+
+    + start()
+}
+LoginView ..> ListHousesView
+LoginView ...> Menu
+LoginView ...> MenuItem
+LoginView o-r--> "-ctrl\n1" AppController
+
+class ListHousesView
+{
+    + ListHousesView(ctrl : AppController)
+
+    - promptCreateHouse()
+
+    + start()
+}
+ListHousesView ..> HouseView
+ListHousesView ...> Menu
+ListHousesView ...> MenuItem
+ListHousesView o-r--> "-ctrl\n1" AppController
+
+class HouseView
+{
+    - houseId : String
+    
+    + HouseView(ctrl : AppController)
+
+    - promptCreateHouse()
+    - promptEnlistGuest()
+    - pickDelistGuest()
+    - pickConfirmation()
+
+    + start()
+}
+HouseView ..> LocationView
+HouseView ...> Menu
+HouseView ...> MenuItem
+HouseView ...> Picker
+HouseView ...> PickerItem
+HouseView o-r--> "-ctrl\n1" AppController
+
+class LocationView
+{
+    - houseId : String
+    - location : String
+    
+    + LocationView(ctrl : AppController, houseId : String)
+
+    - supplyDevices() : List<AbcDevice>
+    - promptEnlistGuest()
+    - pickDelistGuest()
+    - pickConfirmation()
+
+    + start()
+}
+LocationView ..> AbcDevice
+LocationView ...> Menu
+LocationView ...> MenuItem
+LocationView ...> Picker
+LocationView ...> PickerItem
+LocationView o-r---> "-ctrl\n1" AppController
+
+class DeviceStrategyFactory
+{
+    - deviceType : String
+    
+    ~ DeviceStrategyFactory(deviceType : String)
+    
+    + {static} listTypes() : List<String>
+    + getAdjuster() : IfcDeviceAdjustStrat
+    + getInstaller() : IfcDeviceInstallStrat
+}
+DeviceStrategyFactory [type : string] --> "-STRATS\n1" StratTuple
+DeviceStrategyFactory ---> "-NULL_STRAT" StratTuple
+
+
+class "StratTuple" as StratTuple <<leaf>>
+{
+}
+StratTuple ---> "-installer\n1" IfcDeviceInstallStrat
+StratTuple ---> "-adjuster\n1" IfcDeviceAdjustStrat
+
+
+
+@enduml

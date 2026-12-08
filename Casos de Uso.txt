@@ -1,0 +1,38 @@
+# Casos de Uso
+
+## Casos de Uso Básicos (≤12 valores):
+
+- Utilizador cria casa (tornando-se seu administrador)
+
+- Administrador apaga casa
+
+- Administrador cria divisão
+
+- Administrador cria dispositivo em divisão
+
+- Administrador adiciona/remove participantes
+
+- Participante comanda (altera estado de) dispositivo
+
+## Casos de Uso de Análise e Persistência (≤14 valores):
+
+- Obter a casa que mais consome
+
+- Obter os 3 dispositivos com mais tempo de operação
+
+- Obter os 3 dispositivos com maior nr. de interações
+
+- Obter as 3 divisões (c/ casas respetivas) que têm mais dispositivos
+
+- Persistência do estado global via serialização binária
+
+## Casos de Uso de Automação e Afins (≤18 valores):
+
+- Participante cria cenário (lista de comandos incondicionais)
+  Ex: "Cinema" - desliga luzes da sala + põe colunas da sala a volume 80%
+
+- Participante cria automação (lista de comandos condicionais ao estado de dispositivo)
+  Ex: "Verão" - fecha janela + liga AC caso o termómetro ler >=25C.
+
+- Participante cria escalonamento (lista de comandos sob condição temporal)
+  Ex: "Manhã" - abre todas as cortinas caso sejam 07h00.
